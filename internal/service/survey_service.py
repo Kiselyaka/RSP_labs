@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from internal.domain.errors import ErrConflict, ErrInvalidInput
+from internal.domain.actor import Actor
 from internal.domain.models import QuestionDetail, SurveyDetail
 from internal.service.survey_session import Clock, SessionFactory, SurveySession
 
@@ -62,7 +63,8 @@ class SurveyService:
         return SurveyDetail(**survey.model_dump(), questions=questions)
 
     def create(self, creator_id: UUID, title: str, description: str | None,
-               questions: list[QuestionDraft]) -> SurveyDetail:
+               questions: list[QuestionDraft], *, actor: Actor) -> SurveyDetail:
+        actor.require_owner(creator_id)
         title = title.strip()
         if not 3 <= len(title) <= 200:
             raise ErrInvalidInput("Survey title must contain 3 to 200 characters.")
@@ -80,13 +82,16 @@ class SurveyService:
                     session.options.create(question.id, option.text.strip(), option.position)
             return self._detail(session, survey)
 
-    def get(self, survey_id: UUID) -> SurveyDetail:
+    def get(self, survey_id: UUID, *, actor: Actor) -> SurveyDetail:
         with self._sessions() as session:
-            return self._detail(session, session.surveys.get_by_id(survey_id))
+            survey = session.surveys.get_by_id(survey_id)
+            actor.require_owner(survey.creator_id)
+            return self._detail(session, survey)
 
-    def publish(self, survey_id: UUID) -> SurveyDetail:
+    def publish(self, survey_id: UUID, *, actor: Actor) -> SurveyDetail:
         with self._sessions() as session:
             survey = session.surveys.get_for_update(survey_id)
+            actor.require_owner(survey.creator_id)
             if survey.status != "draft":
                 raise ErrConflict("Only a draft survey can be published.")
             detail = self._detail(session, survey)
@@ -100,3 +105,12 @@ class SurveyService:
                 raise ErrInvalidInput("Choice questions require at least two options before publication.")
             published = session.surveys.publish(survey_id, self._clock())
             return SurveyDetail(**published.model_dump(), questions=detail.questions)
+
+
+    def delete(self, survey_id: UUID, *, actor: Actor) -> None:
+        with self._sessions() as session:
+            survey = session.surveys.get_for_update(survey_id)
+            actor.require_owner(survey.creator_id)
+            if survey.status != 'draft':
+                raise ErrConflict('Only a draft survey can be deleted.')
+            session.surveys.delete(survey_id)

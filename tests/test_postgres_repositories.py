@@ -51,6 +51,16 @@ def create_user(users):
     return users.create(f"{uuid4()}@example.test", "test-hash", "Test user")
 
 
+def test_role_default_and_password_rehash_compare_and_swap(repositories):
+    users, _, _ = repositories
+    user = create_user(users)
+    assert user.role == 'user'
+    users.update_password_hash(user.id, 'test-hash', 'upgraded-hash')
+    assert users.get_by_id(user.id).password_hash == 'upgraded-hash'
+    users.update_password_hash(user.id, 'test-hash', 'stale-replacement')
+    assert users.get_by_id(user.id).password_hash == 'upgraded-hash'
+
+
 def test_create_and_read_entities(repositories):
     users, surveys, questions = repositories
     user = create_user(users)

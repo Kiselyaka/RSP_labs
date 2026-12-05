@@ -15,4 +15,5 @@ if __name__ == "__main__":
         "-v", "-p", "no:cacheprovider", str(root / "tests/test_services.py"),
         str(root / "tests/test_http.py"),
         str(root / "tests/test_validation.py"),
+        str(root / "tests/test_auth.py"),
     ]))

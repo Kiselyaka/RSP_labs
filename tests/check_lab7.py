@@ -2,6 +2,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
+import os
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -12,13 +13,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="http://127.0.0.1:8080/api/v1")
     parser.add_argument("--output", type=Path)
+    parser.add_argument('--token-env', default='SURVEY_ADMIN_TOKEN',
+                        help='For lab 9+, environment variable containing an admin access token.')
     args = parser.parse_args()
     results = []
 
     def request(method, path, body=None):
         data = json.dumps(body).encode() if body is not None else None
+        headers = {"Content-Type": "application/json"}
+        if token := os.getenv(args.token_env):
+            headers['Authorization'] = 'Bearer ' + token
         req = Request(args.base + path, method=method, data=data,
-                      headers={"Content-Type": "application/json"})
+                      headers=headers)
         try:
             response = urlopen(req, timeout=15)
         except HTTPError as exc:

@@ -10,11 +10,13 @@ from starlette.exceptions import HTTPException
 from internal.controller.dto import Error, ErrorBody, FieldIssue
 from internal.domain.errors import (
     ErrAlreadyExists, ErrConflict, ErrInvalidInput, ErrNotFound, ErrServiceUnavailable,
-    RepositoryError,
+    RepositoryError, ErrUnauthorized, ErrForbidden,
 )
 
 logger = logging.getLogger(__name__)
 ERRORS = {
+    ErrUnauthorized: (401, "UNAUTHORIZED"),
+    ErrForbidden: (403, "FORBIDDEN"),
     ErrInvalidInput: (400, "INVALID_INPUT"),
     ErrNotFound: (404, "NOT_FOUND"),
     ErrAlreadyExists: (409, "CONFLICT"),
@@ -84,7 +86,10 @@ def register_error_handlers(app: FastAPI) -> None:
     async def domain_error(request: Request, exc: RepositoryError):
         for error_type, (status, code) in ERRORS.items():
             if isinstance(exc, error_type):
-                return error_response(request, status, code, str(exc))
+                response = error_response(request, status, code, str(exc))
+                if status == 401:
+                    response.headers["WWW-Authenticate"] = "Bearer"
+                return response
         return await unexpected_error(request, exc)
 
     @app.exception_handler(RequestValidationError)

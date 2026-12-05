@@ -4,10 +4,14 @@ from time import time
 import uvicorn
 from fastapi import FastAPI
 
-from internal.config.config import load_config, load_database_config
+from internal.config.config import load_config, load_database_config, load_auth_config
 from internal.controller.health_controller import create_health_router
 from internal.controller.errors import register_error_handlers
 from internal.controller.resource_controller import router
+from internal.controller.auth_controller import router as auth_router
+from internal.security.passwords import Passwords
+from internal.security.tokens import Tokens
+from internal.service.auth_service import AuthService
 from internal.controller.request_context import RequestContextMiddleware, configure_logging
 from internal.database.postgres import Postgres
 from internal.repository.postgres import (
@@ -32,7 +36,10 @@ async def lifespan(app: FastAPI):
         app.state.users = PostgresUserRepository(database.connection)
         app.state.surveys = PostgresSurveyRepository(database.connection)
         app.state.questions = PostgresQuestionRepository(database.connection)
-        app.state.user_service = UserService(app.state.users)
+        passwords = Passwords()
+        app.state.user_service = UserService(app.state.users, passwords)
+        app.state.auth_service = AuthService(app.state.users, app.state.user_service, passwords,
+                                             Tokens(load_auth_config()))
         app.state.survey_service = SurveyService(session_factory(database))
         yield
     finally:
@@ -42,13 +49,14 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=config.app_name,
     version=config.app_version,
-    description="ЛР 8. Валидация DTO, единые ошибки и X-Request-ID. Учебный API без аутентификации.",
+    description="ЛР 9. JWT-аутентификация, роли user/admin и доступ владельца к ресурсам.",
     openapi_url="/openapi.json",
     docs_url="/docs",
     lifespan=lifespan,
 )
 app.add_middleware(RequestContextMiddleware)
 app.include_router(create_health_router(health_service))
+app.include_router(auth_router)
 app.include_router(router)
 register_error_handlers(app)
 

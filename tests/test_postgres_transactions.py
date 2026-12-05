@@ -7,6 +7,7 @@ import pytest
 from internal.config.config import load_config, load_database_config
 from internal.database.postgres import Postgres
 from internal.domain.errors import ErrInvalidInput
+from internal.domain.actor import Actor
 from internal.repository.postgres import PostgresOptionRepository, PostgresUserRepository
 from internal.repository.survey_session import session_factory
 from internal.service.survey_service import OptionDraft, QuestionDraft, SurveyService
@@ -35,7 +36,7 @@ def test_failed_option_insert_rolls_back_survey_and_question(monkeypatch):
             service.create(owner.id, "Atomic survey", None, [
                 QuestionDraft("Choice?", "single_choice", 1, True,
                               (OptionDraft("Yes", 1), OptionDraft("No", 2))),
-            ])
+            ], actor=Actor(owner.id, 'user'))
         with database.connection() as connection:
             assert connection.execute(
                 "SELECT count(*) FROM surveys WHERE creator_id = %s", (owner.id,),

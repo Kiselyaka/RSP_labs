@@ -66,6 +66,13 @@ class _PostgresRepository(Generic[Row]):
 
 
 class PostgresUserRepository(_PostgresRepository[User]):
+    def update_password_hash(self, user_id: UUID, previous: str, replacement: str) -> None:
+        with self._connect() as connection:
+            connection.execute(
+                'UPDATE users SET password_hash = %s WHERE id = %s AND password_hash = %s',
+                (replacement, user_id, previous),
+            )
+
     def __init__(self, connection: ConnectionProvider) -> None:
         super().__init__(connection, User)
 
@@ -74,7 +81,7 @@ class PostgresUserRepository(_PostgresRepository[User]):
             """
             INSERT INTO users (email, password_hash, display_name)
             VALUES (%s, %s, %s)
-            RETURNING id, email, password_hash, display_name, created_at
+            RETURNING id, email, password_hash, display_name, role, created_at
             """,
             (email, password_hash, display_name),
         )
@@ -82,7 +89,7 @@ class PostgresUserRepository(_PostgresRepository[User]):
     def get_by_id(self, user_id: UUID) -> User:
         return self._one(
             """
-            SELECT id, email, password_hash, display_name, created_at
+            SELECT id, email, password_hash, display_name, role, created_at
             FROM users WHERE id = %s
             """,
             (user_id,),
@@ -90,14 +97,14 @@ class PostgresUserRepository(_PostgresRepository[User]):
 
     def get_by_email(self, email: str) -> User:
         return self._one(
-            "SELECT id, email, password_hash, display_name, created_at FROM users WHERE email = %s",
+            "SELECT id, email, password_hash, display_name, role, created_at FROM users WHERE email = %s",
             (email,),
         )
 
     def list(self, limit: int, offset: int) -> list[User]:
         return self._page(
             """
-            SELECT id, email, password_hash, display_name, created_at
+            SELECT id, email, password_hash, display_name, role, created_at
             FROM users ORDER BY created_at DESC, id LIMIT %s OFFSET %s
             """,
             limit,
@@ -110,7 +117,7 @@ class PostgresUserRepository(_PostgresRepository[User]):
     def update(self, user_id: UUID, email: str, display_name: str) -> User:
         return self._one(
             """UPDATE users SET email = %s, display_name = %s WHERE id = %s
-            RETURNING id, email, password_hash, display_name, created_at""",
+            RETURNING id, email, password_hash, display_name, role, created_at""",
             (email, display_name, user_id),
         )
 

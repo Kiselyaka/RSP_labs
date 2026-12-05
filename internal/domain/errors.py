@@ -20,3 +20,11 @@ class ErrInvalidInput(RepositoryError):
 
 class ErrServiceUnavailable(RepositoryError):
     pass
+
+
+class ErrUnauthorized(RepositoryError):
+    pass
+
+
+class ErrForbidden(RepositoryError):
+    pass

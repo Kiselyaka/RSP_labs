@@ -1,5 +1,6 @@
 from datetime import datetime
 from uuid import UUID
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -8,6 +9,7 @@ class User(BaseModel):
     id: UUID
     email: str
     password_hash: str = Field(exclude=True, repr=False)
+    role: Literal['user', 'admin'] = 'user'
     display_name: str
     created_at: datetime
 

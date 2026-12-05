@@ -8,6 +8,8 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
+from internal.domain.actor import Actor
+from internal.controller.auth_controller import current_actor
 from internal.controller.resource_controller import survey_service, user_service
 from internal.domain.errors import ErrAlreadyExists, ErrConflict, ErrInvalidInput, ErrNotFound
 from internal.domain.models import User
@@ -21,6 +23,7 @@ app = application.app
 @pytest.fixture
 def client():
     users, surveys = Mock(), Mock()
+    app.dependency_overrides[current_actor] = lambda: Actor(uuid4(), "admin")
     app.dependency_overrides[user_service] = lambda: users
     app.dependency_overrides[survey_service] = lambda: surveys
     # No lifespan: tests inject services and never start PostgreSQL.

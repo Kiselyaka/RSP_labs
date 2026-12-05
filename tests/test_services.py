@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 
 from internal.domain.errors import ErrConflict, ErrInvalidInput, ErrNotFound
+from internal.domain.actor import Actor
 from internal.domain.models import AnswerOption, Question, Survey, User
 from internal.service.survey_service import QuestionDraft, SurveyService
 from internal.service.survey_session import SurveySession
@@ -42,7 +43,7 @@ def setup():
 
 def test_publish_sets_status_and_uses_injected_clock(setup):
     service, session, _, survey = setup
-    result = service.publish(survey.id)
+    result = service.publish(survey.id, actor=Actor(survey.creator_id, "user"))
     assert result.status == "published" and result.published_at == NOW
     session.surveys.get_for_update.assert_called_once_with(survey.id)
     session.surveys.publish.assert_called_once_with(survey.id, NOW)
@@ -52,7 +53,7 @@ def test_empty_survey_cannot_be_published(setup):
     service, session, _, survey = setup
     session.questions.for_survey.return_value = []
     with pytest.raises(ErrInvalidInput, match="at least one question"):
-        service.publish(survey.id)
+        service.publish(survey.id, actor=Actor(survey.creator_id, "user"))
     session.surveys.publish.assert_not_called()
 
 
@@ -60,7 +61,7 @@ def test_repeat_publication_is_a_conflict(setup):
     service, session, _, survey = setup
     session.surveys.get_for_update.return_value = survey.model_copy(update={"status": "published"})
     with pytest.raises(ErrConflict):
-        service.publish(survey.id)
+        service.publish(survey.id, actor=Actor(survey.creator_id, "user"))
     session.surveys.publish.assert_not_called()
 
 
@@ -72,7 +73,7 @@ def test_choice_question_requires_two_options(setup):
         AnswerOption(id=uuid4(), question_id=question.id, text="Only one", position=1),
     ]
     with pytest.raises(ErrInvalidInput, match="at least two options"):
-        service.publish(survey.id)
+        service.publish(survey.id, actor=Actor(survey.creator_id, "user"))
     session.surveys.publish.assert_not_called()
 
 
@@ -80,14 +81,14 @@ def test_missing_creator_prevents_survey_creation(setup):
     service, session, _, _ = setup
     session.users.get_by_id.side_effect = ErrNotFound("Creator not found")
     with pytest.raises(ErrNotFound):
-        service.create(uuid4(), "Valid title", None, [])
+        service.create(uuid4(), "Valid title", None, [], actor=Actor(uuid4(), "admin"))
     session.surveys.create.assert_not_called()
 
 
 def test_invalid_title_is_rejected_before_repository_call(setup):
     service, session, owner, _ = setup
     with pytest.raises(ErrInvalidInput):
-        service.create(owner.id, "  ", None, [])
+        service.create(owner.id, "  ", None, [], actor=Actor(owner.id, "user"))
     session.surveys.create.assert_not_called()
 
 
@@ -96,7 +97,7 @@ def test_duplicate_question_positions_are_rejected(setup):
     with pytest.raises(ErrInvalidInput, match="positions"):
         service.create(owner.id, "Valid title", None, [
             QuestionDraft("One", "text", 1), QuestionDraft("Two", "text", 1),
-        ])
+        ], actor=Actor(owner.id, "user"))
     session.surveys.create.assert_not_called()
 
 
@@ -106,7 +107,7 @@ def test_user_create_normalizes_and_hashes_password():
     service.create(" STUDENT@example.test ", "DemoPassword123", " Student ")
     email, digest, name = repository.create.call_args.args
     assert email == "student@example.test" and name == "Student"
-    assert digest.startswith("scrypt$") and "DemoPassword123" not in digest
+    assert digest.startswith("$argon2id$") and "DemoPassword123" not in digest
 
 
 def test_invalid_user_never_reaches_repository():

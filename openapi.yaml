@@ -1,8 +1,7 @@
 openapi: 3.1.0
 info:
   title: Survey Tool API
-  description: ЛР 8. Валидация DTO, единые ошибки и X-Request-ID. Учебный API без
-    аутентификации.
+  description: ЛР 9. JWT-аутентификация, роли user/admin и доступ владельца к ресурсам.
   version: 1.0.0
 paths:
   /api/v1/health:
@@ -48,12 +47,160 @@ paths:
               schema:
                 type: string
                 format: uuid
+  /api/v1/auth/register:
+    post:
+      tags:
+      - Authentication
+      summary: Register
+      operationId: register_api_v1_auth_register_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+  /api/v1/auth/login:
+    post:
+      tags:
+      - Authentication
+      summary: Login
+      operationId: login_api_v1_auth_login_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
   /api/v1/users:
     post:
       tags:
       - Users
       summary: Create User
       operationId: create_user_api_v1_users_post
+      security:
+      - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -78,6 +225,30 @@ paths:
                 format: uuid
         '400':
           description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '403':
+          description: Forbidden
           content:
             application/json:
               schema:
@@ -129,6 +300,8 @@ paths:
       - Users
       summary: List Users
       operationId: list_users_api_v1_users_get
+      security:
+      - bearerAuth: []
       parameters:
       - name: limit
         in: query
@@ -165,6 +338,30 @@ paths:
                 format: uuid
         '400':
           description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '403':
+          description: Forbidden
           content:
             application/json:
               schema:
@@ -217,6 +414,8 @@ paths:
       - Users
       summary: Get User
       operationId: get_user_api_v1_users__user_id__get
+      security:
+      - bearerAuth: []
       parameters:
       - name: user_id
         in: path
@@ -240,6 +439,30 @@ paths:
                 format: uuid
         '400':
           description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '403':
+          description: Forbidden
           content:
             application/json:
               schema:
@@ -291,6 +514,8 @@ paths:
       - Users
       summary: Update User
       operationId: update_user_api_v1_users__user_id__put
+      security:
+      - bearerAuth: []
       parameters:
       - name: user_id
         in: path
@@ -320,6 +545,30 @@ paths:
                 format: uuid
         '400':
           description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '403':
+          description: Forbidden
           content:
             application/json:
               schema:
@@ -371,6 +620,8 @@ paths:
       - Users
       summary: Delete User
       operationId: delete_user_api_v1_users__user_id__delete
+      security:
+      - bearerAuth: []
       parameters:
       - name: user_id
         in: path
@@ -390,6 +641,30 @@ paths:
                 format: uuid
         '400':
           description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '403':
+          description: Forbidden
           content:
             application/json:
               schema:
@@ -476,6 +751,30 @@ paths:
               schema:
                 type: string
                 format: uuid
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
         '404':
           description: Resource not found
           content:
@@ -512,12 +811,16 @@ paths:
               schema:
                 type: string
                 format: uuid
+      security:
+      - bearerAuth: []
   /api/v1/surveys/{survey_id}:
     get:
       tags:
       - Surveys
       summary: Get Survey
       operationId: get_survey_api_v1_surveys__survey_id__get
+      security:
+      - bearerAuth: []
       parameters:
       - name: survey_id
         in: path
@@ -541,6 +844,126 @@ paths:
                 format: uuid
         '400':
           description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+    delete:
+      tags:
+      - Surveys
+      summary: Delete Survey
+      operationId: delete_survey_api_v1_surveys__survey_id__delete
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: survey_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Survey Id
+      responses:
+        '204':
+          description: Successful Response
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '403':
+          description: Forbidden
           content:
             application/json:
               schema:
@@ -593,6 +1016,8 @@ paths:
       - Surveys
       summary: Publish Survey
       operationId: publish_survey_api_v1_surveys__survey_id__publish_post
+      security:
+      - bearerAuth: []
       parameters:
       - name: survey_id
         in: path
@@ -616,6 +1041,30 @@ paths:
                 format: uuid
         '400':
           description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID:
+              description: Server-generated request identifier, also present in error.requestId.
+              schema:
+                type: string
+                format: uuid
+        '403':
+          description: Forbidden
           content:
             application/json:
               schema:
@@ -667,8 +1116,10 @@ components:
     CreateSurveyRequest:
       properties:
         creatorId:
-          type: string
-          format: uuid
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
           title: Creatorid
         title:
           type: string
@@ -692,7 +1143,6 @@ components:
       additionalProperties: false
       type: object
       required:
-      - creatorId
       - title
       title: CreateSurveyRequest
     CreateUserRequest:
@@ -812,6 +1262,25 @@ components:
       - environment
       - uptime_seconds
       title: HealthResponse
+    LoginRequest:
+      properties:
+        email:
+          type: string
+          maxLength: 255
+          minLength: 3
+          pattern: ^[^\s@]+@[^\s@]+\.[^\s@]+$
+          title: Email
+        password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Password
+      additionalProperties: false
+      type: object
+      required:
+      - email
+      - password
+      title: LoginRequest
     OptionInput:
       properties:
         text:
@@ -984,6 +1453,25 @@ components:
       - questionCount
       - questions
       title: SurveyResponse
+    TokenResponse:
+      properties:
+        accessToken:
+          type: string
+          title: Accesstoken
+        tokenType:
+          type: string
+          const: Bearer
+          title: Tokentype
+        expiresIn:
+          type: integer
+          title: Expiresin
+      additionalProperties: false
+      type: object
+      required:
+      - accessToken
+      - tokenType
+      - expiresIn
+      title: TokenResponse
     UpdateUserRequest:
       properties:
         email:
@@ -1005,6 +1493,12 @@ components:
       title: UpdateUserRequest
     UserResponse:
       properties:
+        role:
+          type: string
+          enum:
+          - user
+          - admin
+          title: Role
         id:
           type: string
           format: uuid
@@ -1022,6 +1516,7 @@ components:
       additionalProperties: false
       type: object
       required:
+      - role
       - id
       - email
       - displayName
@@ -1053,3 +1548,7 @@ components:
       - msg
       - type
       title: ValidationError
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer

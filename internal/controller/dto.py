@@ -36,6 +36,7 @@ class UpdateUserRequest(DTO):
 
 
 class UserResponse(DTO):
+    role: Literal['user', 'admin']
     id: UUID
     email: str
     display_name: str = Field(alias="displayName")
@@ -44,7 +45,7 @@ class UserResponse(DTO):
     @classmethod
     def from_domain(cls, user: User):
         return cls(id=user.id, email=user.email, display_name=user.display_name,
-                   created_at=user.created_at)
+                   created_at=user.created_at, role=user.role)
 
 
 class OptionInput(DTO):
@@ -75,7 +76,7 @@ class QuestionInput(DTO):
 
 
 class CreateSurveyRequest(DTO):
-    creator_id: UUID = Field(alias="creatorId")
+    creator_id: UUID | None = Field(default=None, alias="creatorId")
     title: Title = Field(examples=["Service feedback"])
     description: str | None = Field(default=None, strict=True, max_length=2000)
     questions: list[QuestionInput] = Field(default_factory=list, max_length=100)
@@ -132,3 +133,14 @@ class ErrorBody(DTO):
 
 class Error(DTO):
     error: ErrorBody
+
+
+class LoginRequest(DTO):
+    email: Email
+    password: str = Field(strict=True, min_length=1, max_length=128)
+
+
+class TokenResponse(DTO):
+    access_token: str = Field(alias='accessToken')
+    token_type: Literal['Bearer'] = Field(alias='tokenType')
+    expires_in: int = Field(alias='expiresIn')

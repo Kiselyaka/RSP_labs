@@ -1,5 +1,5 @@
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
@@ -81,3 +81,17 @@ def _load_env_file(env_path: Path) -> None:
 
         key, value = line.split("=", maxsplit=1)
         os.environ.setdefault(key.strip(), value.strip())
+
+
+@dataclass(frozen=True)
+class AuthConfig:
+    secret: str = field(repr=False)
+    ttl: int = 3600
+
+
+def load_auth_config() -> AuthConfig:
+    secret = _required_env('JWT_SECRET')
+    if len(secret.encode()) < 32:
+        raise ValueError('JWT_SECRET must contain at least 32 bytes.')
+    ttl = _required_int('JWT_TTL', maximum=86400)
+    return AuthConfig(secret, ttl)
