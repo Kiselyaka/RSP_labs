@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:3c5c8892d184f738f4fe282d14ddaa613a38f00f4189d2d94725ebe6f2909ddb
     environment:
       POSTGRES_USER: ${DB_USER:?Set DB_USER in .env}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
@@ -14,7 +14,7 @@ services:
       retries: 15
 
   migrate:
-    image: migrate/migrate:v4.18.1
+    image: migrate/migrate:v4.18.1@sha256:f21c436af23c282f4516b00ba3e93bccf5c5fe5cd52530fd5c319a936998f539
     entrypoint:
       - migrate
       - -path=/migrations
@@ -30,12 +30,18 @@ services:
     build:
       context: .
       target: runtime
-    env_file: .env
+    env_file: ${APP_ENV_FILE:-.env}
     environment:
       APP_HOST: 0.0.0.0
       HTTP_PORT: ${HTTP_PORT:-8080}
       DB_HOST: db
       DB_PORT: "5432"
+      DB_USER: ${DB_USER:?Set DB_USER in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
+      DB_MAX_CONNS: ${DB_MAX_CONNS:-5}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_TTL: ${JWT_TTL:-3600}
     ports:
       - "127.0.0.1:${HTTP_PORT:-8080}:${HTTP_PORT:-8080}"
     depends_on:
@@ -47,6 +53,28 @@ services:
     build:
       context: .
       target: test
+    healthcheck:
+      disable: true
+
+  check:
+    profiles: [test]
+    build:
+      context: .
+      target: test
+    command: ["python", "-P", "tests/run_integration.py"]
+    environment:
+      RUN_POSTGRES_TESTS: "1"
+      RUN_E2E_TESTS: "1"
+      TEST_API_BASE: http://app:${HTTP_PORT:-8080}/api/v1
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:?Set DB_USER in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
+      DB_MAX_CONNS: ${DB_MAX_CONNS:-5}
+    depends_on:
+      app:
+        condition: service_healthy
     healthcheck:
       disable: true
 

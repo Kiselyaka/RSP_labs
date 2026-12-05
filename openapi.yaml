@@ -1,7 +1,8 @@
 openapi: 3.1.0
 info:
   title: Survey Tool API
-  description: ЛР 9. JWT-аутентификация, роли user/admin и доступ владельца к ресурсам.
+  description: 'Survey Tool: JWT, роли, опросы, диагностика PostgreSQL и журналирование
+    запросов (ЛР 10).'
   version: 1.0.0
 paths:
   /api/v1/health:
@@ -28,7 +29,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/HealthFailure'
           headers:
             X-Request-ID:
               description: Server-generated request identifier, also present in error.requestId.
@@ -1237,11 +1238,58 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    HealthFailure:
+      properties:
+        status:
+          type: string
+          enum:
+          - UP
+          - DOWN
+          title: Status
+        db:
+          type: string
+          enum:
+          - UP
+          - DOWN
+          title: Db
+        app_name:
+          type: string
+          title: App Name
+        version:
+          type: string
+          title: Version
+        environment:
+          type: string
+          title: Environment
+        uptime_seconds:
+          type: integer
+          title: Uptime Seconds
+        error:
+          $ref: '#/components/schemas/ErrorBody'
+      type: object
+      required:
+      - status
+      - db
+      - app_name
+      - version
+      - environment
+      - uptime_seconds
+      - error
+      title: HealthFailure
     HealthResponse:
       properties:
         status:
           type: string
+          enum:
+          - UP
+          - DOWN
           title: Status
+        db:
+          type: string
+          enum:
+          - UP
+          - DOWN
+          title: Db
         app_name:
           type: string
           title: App Name
@@ -1257,6 +1305,7 @@ components:
       type: object
       required:
       - status
+      - db
       - app_name
       - version
       - environment

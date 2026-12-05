@@ -4,6 +4,7 @@ import json
 import logging
 import logging.config
 from uuid import uuid4
+from time import perf_counter
 
 from starlette.requests import Request
 
@@ -27,6 +28,9 @@ class RequestLogFormatter(logging.Formatter):
             "logger": record.name,
             "message": record.getMessage(),
         }
+        for name in ('method', 'path', 'status', 'duration_ms', 'userId'):
+            if hasattr(record, name):
+                body[name] = getattr(record, name)
         if record.exc_info:
             body["exception"] = self.formatException(record.exc_info)
         return json.dumps(body, ensure_ascii=False)
@@ -56,6 +60,7 @@ class RequestContextMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        started = perf_counter()
         identifier = str(uuid4())
         scope.setdefault("state", {})["request_id"] = identifier
         token = request_id.set(identifier)
@@ -83,6 +88,12 @@ class RequestContextMiddleware:
                 response = await unexpected_error(Request(scope), exc)
                 await response(scope, receive, send_with_id)
         finally:
-            logger.info("request method=%s path=%s status=%s", scope["method"], scope["path"],
-                        status, extra={"requestId": identifier})
-            request_id.reset(token)
+            try:
+                actor = scope.get('state', {}).get('actor')
+                logger.info('http_request', extra={
+                    'requestId': identifier, 'method': scope['method'], 'path': scope['path'],
+                    'status': status, 'duration_ms': round((perf_counter() - started) * 1000, 3),
+                    'userId': str(actor.id) if actor is not None else None,
+                })
+            finally:
+                request_id.reset(token)

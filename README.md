@@ -1,233 +1,165 @@
-# Лабораторные работы по разработке серверных приложений
+# Survey Tool — платформа опросов и голосований
 
-Репозиторий содержит материалы лабораторных работ по дисциплине
-«Разработка серверных приложений».
+Сквозной проект по дисциплине «Разработка серверных приложений», вариант 13.
+Пользователь регистрируется, входит, создаёт опрос с вопросами и вариантами,
+читает свой опрос и публикует его. Администратор управляет пользователями.
+Текущая версия завершает программную часть ЛР 1–10.
 
-Текущая реализация — ЛР 9: [запуск и демонстрация JWT/ролей](docs/LAB9.md).
-Для запуска нужны прежние DB-настройки и JWT_SECRET/JWT_TTL в локальном .env.
+## Стек и архитектура
 
-## Лабораторная работа №1
+Python 3.12, FastAPI, Pydantic, psycopg 3, PostgreSQL 16, Docker Compose,
+golang-migrate, Argon2id и JWT HS256. Тесты: pytest, TestClient, httpx,
+openapi-spec-validator. Контракт: OpenAPI 3.1.
 
-**Тема:** проектирование архитектуры серверного приложения и предметной области.
+Поток запроса: middleware → контроллер/DTO → сервис → репозиторий → PostgreSQL.
+Проверки роли и владельца выполняются в сервисах. Создание опроса с вопросами
+и публикация выполняются в транзакции. [Архитектура и теория](docs/ARCHITECTURE.md),
+[C4](docs/diagrams/c4-container.mmd), [ER](docs/diagrams/erd.mmd).
+Схема: users → surveys → questions → answer_options; survey_attempts и answers
+подготовлены для будущего прохождения опросов. Миграция 1 создаёт шесть таблиц,
+миграция 2 добавляет users.role; schema_migrations — служебная таблица.
 
-**Вариант 13:** платформа проведения опросов и голосований (Survey Tool).
+## Запуск
 
-Материалы по архитектуре находятся в [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Нужны Docker Desktop с Linux containers и Docker Compose v2.
+В CMD из корня репозитория:
 
-## Лабораторная работа №2
-
-В ЛР 2 спроектирована спецификация REST API Survey Tool по OpenAPI 3.0.
-В текущей ветке [openapi.yaml](openapi.yaml) синхронизирован с реализованным
-API текущей ветки и использует OpenAPI 3.1. Исходный контракт сохранён в ветке ЛР 2.
-
-## Лабораторная работа №3
-
-Создан базовый сервер на Python и FastAPI с Layered Architecture,
-конфигурацией из переменных окружения и health-check эндпоинтом.
-
-### Запуск
-
-1. Скопировать `.env.example` в `.env` или использовать подготовленный локальный `.env`.
-2. Создать и активировать окружение: `python -m venv .venv`, затем `.venv\Scripts\activate`.
-3. Установить зависимости: `pip install -r requirements.txt`.
-4. Запустить сервер: `python -m cmd.app.main`.
-5. Открыть `http://localhost:8080/api/v1/health` или Swagger UI: `http://localhost:8080/docs`.
-
-В текущей ветке Swagger UI строится из реализованных маршрутов и DTO.
-Его схема проверяется на совпадение с [openapi.yaml](openapi.yaml).
-
-## Лабораторная работа №4
-
-Приложение контейнеризировано с помощью Docker. В [.dockerignore](.dockerignore)
-перечислены файлы, которые не должны попадать в контекст сборки, а [Dockerfile](Dockerfile)
-создаёт минимальный образ Python, запускаемый от непривилегированного пользователя.
-
-### Сборка и запуск контейнера
-
-```bash
-docker build --target runtime -t survey-tool-api:lab4 .
-docker run --name survey-tool-api -d -p 8080:8080 --env-file .env survey-tool-api:lab4
-curl http://localhost:8080/api/v1/health
+```bat
+if not exist .env copy .env.example .env
 ```
 
-Просмотреть логи: `docker logs survey-tool-api`.
+Заполни DB_PASSWORD и JWT_SECRET в `.env`. JWT_SECRET — случайная строка
+от 32 байт. При установленном Python строку можно получить командой
+`python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+Существующий рабочий `.env` сохраняй: смена POSTGRES_PASSWORD в Compose
+не меняет пароль внутри уже созданной БД.
 
-Остановить и удалить контейнер: `docker stop survey-tool-api` и `docker rm survey-tool-api`.
+Новое окружение: `docker compose up --build -d --wait`.
+Для прежней общей базы ЛР 5–10:
 
-## Лабораторная работа №5. PostgreSQL и Docker Compose
-
-Запусти Docker Desktop. Если `.env` отсутствует, выполни в CMD
-`copy .env.example .env`. Для существующего `.env` добавь недостающие
-параметры PostgreSQL из шаблона. Задай `DB_PASSWORD` латинскими буквами
-и цифрами, поскольку мигратор использует пароль в URL подключения.
-
-```cmd
-docker compose up --build -d
-docker compose ps -a
-curl.exe -i http://localhost:8080/api/v1/health
-```
-
-Ожидаемый результат: `db` и `app` имеют статус `healthy`, одноразовый
-сервис `migrate` завершается с кодом 0, HTTP-запрос возвращает `200 OK`.
-Для другого свободного порта измени `HTTP_PORT` в `.env` и URL запроса.
-
-После запуска останови только БД командой `docker compose stop db`.
-Повторный HTTP-запрос должен вернуть `503 Service Unavailable`. Восстанови
-БД командой `docker compose start db` и дождись ответа `200 OK`.
-
-Команды проверки миграций на пустой учебной базе:
-
-```cmd
-docker compose stop app
-docker compose run --rm migrate version
-docker compose run --rm migrate down 1
-docker compose run --rm migrate up
-docker compose up -d app
-```
-
-Команда `down 1` удаляет таблицы первой миграции вместе с их данными.
-Для проверки тома создай тестовую запись, выполни `docker compose down`
-и снова `docker compose up -d`. Запись должна остаться в PostgreSQL.
-
-Открыть `psql` внутри контейнера с настройками из `.env` можно командой:
-
-```cmd
-docker compose exec db sh -c "psql -U $POSTGRES_USER -d $POSTGRES_DB"
-```
-
-## Лабораторная работа №6
-
-Репозитории пользователей, опросов и вопросов используют PostgreSQL и пул
-соединений из ЛР №5. Контракты, реализация и ответы на вопросы описаны в
-[ARCHITECTURE.md](docs/ARCHITECTURE.md#лабораторная-работа-6-слой-доступа-к-данным).
-
-Запуск интеграционных тестов из корня проекта в CMD. Команда создаёт отдельный
-проект Compose с собственной базой и применяет миграцию перед тестами.
-
-```cmd
-docker compose -p rsp-lab6-check up -d db
-docker compose -p rsp-lab6-check run --rm migrate
-docker compose -p rsp-lab6-check build app
-docker compose -p rsp-lab6-check run --rm --no-deps -e RUN_POSTGRES_TESTS=1 -v "%CD%\tests:/app/tests:ro" -v "%CD%\requirements-dev.txt:/tmp/requirements-dev.txt:ro" app sh -c "pip -q install --no-cache-dir --target /tmp/test-deps -r /tmp/requirements-dev.txt && PYTHONPATH=/tmp/test-deps python -P tests/run_integration.py"
-docker compose -p rsp-lab6-check down
-```
-
-## Лабораторная работа №7
-
-В ветке ЛР 8 формат ошибок ЛР 7 расширен, актуальный контракт описан в [LAB8.md](docs/LAB8.md).
-
-Реализованы сервисы пользователей и опросов, DTO, единая обработка ошибок,
-CRUD пользователей, создание и публикация опросов. Ручные сценарии,
-бизнес-правила и объяснение кода находятся в [LAB7.md](docs/LAB7.md).
-
-Запуск из основной папки репозитория в CMD с существующим `.env`:
-
-```cmd
+```bat
 set "HTTP_PORT=8080"
 docker compose -p rsp-lab6-demo up --build -d --wait
 ```
 
-Swagger — http://127.0.0.1:8080/docs. Используется тот же проект и том,
-что при демонстрации ЛР 5–6. Изменение схемы PostgreSQL не требуется.
-На чистом клоне сначала выполни `copy .env.example .env` и заполни `DB_PASSWORD`.
-Обычный запуск из папки проекта также работает через `docker compose up --build -d`.
+Compose ждёт db, применяет миграции и запускает app. В ЛР 10 схема остаётся
+версии 2. [Swagger](http://127.0.0.1:8080/docs),
+[health](http://127.0.0.1:8080/api/v1/health), [контракт](openapi.yaml).
 
-Все модульные проверки ЛР 7 одной командой, без запуска БД и HTTP-сервера:
+## Переменные окружения
 
-```cmd
-docker compose -p rsp-lab6-demo run --build --rm unit
+| Переменная | Назначение | Шаблон/по умолчанию |
+|---|---|---|
+| APP_NAME | Имя сервиса | Survey Tool API |
+| APP_VERSION | Версия приложения | 1.0.0 |
+| APP_ENV | Окружение | development |
+| APP_HOST | Адрес сервера | 0.0.0.0 в Docker |
+| HTTP_PORT | Порт API снаружи и внутри app | 8080 |
+| DB_HOST, DB_PORT | Адрес PostgreSQL | db:5432 в Compose |
+| DB_USER, DB_NAME | Пользователь и база | survey_tool |
+| DB_PASSWORD | Пароль БД | Заполнить локально |
+| DB_MAX_CONNS | Размер пула | 5 |
+| JWT_SECRET | Секрет подписи JWT | Заполнить, минимум 32 байта |
+| JWT_TTL | Время жизни JWT, секунды | 3600, допустимо 1–86400 |
+| APP_ENV_FILE | env_file приложения | .env; check-all задаёт временный файл |
+
+RUN_POSTGRES_TESTS=1 и RUN_E2E_TESTS=1 включают SQL/E2E-проверки,
+TEST_API_BASE задаёт адрес реального API. check-all настраивает их автоматически;
+для обычной работы приложения они не нужны.
+
+## API и роли
+
+| Метод | Доступ |
+|---|---|
+| GET /api/v1/health | Публичный |
+| POST /api/v1/auth/register, /login | Публичный |
+| GET /api/v1/users, POST /api/v1/users | admin |
+| GET, PUT, DELETE /api/v1/users/{id} | Владелец или admin |
+| POST /api/v1/surveys | user для себя, admin также для другого автора |
+| GET /api/v1/surveys/{id}, POST /api/v1/surveys/{id}/publish | Владелец или admin |
+| DELETE /api/v1/surveys/{id} | Владелец или admin, только черновик |
+
+Регистрация всегда создаёт user, роль из JSON не принимается. Администратор
+назначается доверенным оператором БД, например UPDATE users SET role='admin'
+WHERE email='admin@example.test'; затем требуется повторный login.
+Проверяются подпись, срок JWT, наличие аккаунта и его актуальная роль.
+В Swagger Authorize вставляй accessToken без слова Bearer.
+[Пошаговая демонстрация ролей](docs/LAB9.md).
+
+Примеры curl для CMD:
+
+```bat
+curl.exe -i http://127.0.0.1:8080/api/v1/health
+curl.exe -i -X POST http://127.0.0.1:8080/api/v1/auth/register -H "Content-Type: application/json" -d "{\"email\":\"student@example.test\",\"password\":\"DemoPassword123\",\"displayName\":\"Student\"}"
+curl.exe -X POST http://127.0.0.1:8080/api/v1/auth/login -H "Content-Type: application/json" -d "{\"email\":\"student@example.test\",\"password\":\"DemoPassword123\"}"
+set "TOKEN=ВСТАВЬ_ACCESS_TOKEN_ИЗ_LOGIN"
+curl.exe -i -X POST http://127.0.0.1:8080/api/v1/surveys -H "Content-Type: application/json" -H "Authorization: Bearer %TOKEN%" -d "{\"title\":\"My first survey\"}"
 ```
 
-Локальный запуск после установки `requirements-dev.txt`:
-`python -P tests/run_unit.py`. Тесты сервисов используют заглушки репозиториев,
-HTTP-тесты — TestClient с подменой сервисов. Для приёмочных проверок на
-отдельной учебной базе можно вызвать `python tests/check_lab7.py`.
-Этот сценарий создаёт демонстрационные данные, часть из которых остаётся в БД.
+Ошибки: 400 — валидация, 401 — недействительная аутентификация, 403 — нет права,
+404 — нет ресурса, 409 — бизнес-конфликт/дубликат, 500 — неожиданная ошибка.
+Конверт: error.code, message, details, requestId, timestamp.
 
-В исходной ветке ЛР 7 доступ не требовал JWT. Пользователь создаётся через
-`POST /api/v1/users`, его UUID явно передаётся как `creatorId` при создании опроса.
-Пароль хешируется scrypt и вместе с хешем исключён из DTO ответов. Вход и проверка
-прав владельца потребуют отдельного механизма аутентификации. Прежние запланированные
-маршруты регистрации, входа, изменения опросов и отправки ответов исключены из
-активной схемы этой ветки, поскольку ещё не реализованы. Снимок схемы и Swagger
-отражают одинаковые работающие операции.
+## Все проверки одной командой
 
-## Резервная копия общей базы перед показом отката
-
-Из CMD в папке репозитория выполни `backup-db.cmd`. Скрипт создаёт новый
-файл `backups/survey_tool-ДАТА-ВРЕМЯ-СУФФИКС.dump` и контрольную сумму SHA256.
-Архив содержит всю схему, данные всех таблиц и состояние `schema_migrations`.
-Для последующего восстановления сохрани путь, напечатанный командой.
-После добавления новых нужных записей создай новую копию.
-
-После демонстрации `migrate down 1` и `migrate up` восстанови нужную копию:
-
-```cmd
-restore-db.cmd backups\ИМЯ_СОХРАНЕННОЙ_КОПИИ.dump
-docker compose -p rsp-lab6-demo start app
+```bat
+check-all.cmd
 ```
 
-Восстановление заменяет таблицы и записи состоянием из выбранного архива.
-Скрипт проверяет контрольную сумму, временно останавливает работающий app
-и выполняет восстановление одной транзакцией. Если app был остановлен
-до вызова скрипта, запусти его сам командой выше. Перед восстановлением
-заверши открытые транзакции DBeaver, чтобы они не удерживали блокировки.
-Для восстановления достаточно работающего db, повторный migrate up
-перед восстановлением не обязателен, поскольку архив содержит схему.
+Команда создаёт уникальный временный Compose-проект, отдельный том, случайные
+секреты и свободный порт. Проверяет сборку и старт на пустой БД с автоматическими
+миграциями, Unit/HTTP/SQL/E2E, валидность и актуальность OpenAPI, JSON-логи,
+health после остановки тестовой db и после восстановления. Затем удаляет
+свои контейнеры, сеть, том и временный env. Основной rsp-lab6-demo сохраняется.
+Код выхода 0 означает успех; глобальный docker prune не используется.
 
-Команды `down -v` и `migrate down 1` удаляют данные разными способами.
-Файл копии находится на Windows вне тома PostgreSQL и переживает эти операции.
-Папка backups исключена из Git. Архив также содержит хеши паролей пользователей.
+Быстрые тесты без БД: `docker compose -p rsp-lab6-demo run --build --rm unit`.
+Локально: `pip install -r requirements-dev.txt`, затем `python -P tests/run_unit.py`.
+Сквозной сценарий: регистрация → вход → создание опроса с вопросом → чтение →
+409 при удалении связанного автора → удаление черновика → 404 при чтении.
 
+## Диагностика, остановка и данные
 
-## Лабораторная работа №8
+Health выполняет реальный SELECT 1: HTTP 200 и status=UP, db=UP либо HTTP 503
+и status=DOWN, db=DOWN с конвертом error. Ранний status=pass заменён по ЛР 10.
+При потере базы сам процесс FastAPI продолжает работать.
 
-Валидация DTO реализована декларативно через Pydantic. Неверные поля
-возвращаются списком в error.details, проверяется связь type и options,
-параметры limit/offset и UUID, запрещены неизвестные поля и неверный JSON.
-Схема, таблица правил и П1–П9 приведены в [LAB8.md](docs/LAB8.md).
+Access log — одна JSON-строка с timestamp, level, requestId, method, path,
+status, duration_ms, userId (null для анонимного). Тело, query string,
+Authorization, пароль и JWT в access log не включаются.
+Просмотр: `docker compose -p rsp-lab6-demo logs --tail 30 app`.
+[Наглядная демонстрация ЛР 10](docs/LAB10.md).
 
-Новый формат ошибок:
+Штатная остановка: `docker compose -p rsp-lab6-demo down`; данные тома остаются.
+**Не используй down -v на общей базе.** Для чистого старта есть check-all.
+Откат миграции 1 удаляет предметные таблицы с данными, показывай его на копии.
+Резервная копия: `backup-db.cmd`. Восстановление заранее выбранной копии:
+`restore-db.cmd backups\ИМЯ_КОПИИ.dump` (заменяет текущую БД данными архива).
+В backups хранятся полный pg_dump и SHA256; папка игнорируется Git.
 
-```json
-{
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Request validation failed.",
-    "details": [{"field": "displayName", "issue": "Minimum length is 2."}],
-    "requestId": "e7f31c2d-3b41-4dd4-8136-1dc0634d48e1",
-    "timestamp": "2026-11-18T12:00:00Z"
-  }
-}
-```
+Прежнее подключение DBeaver: 127.0.0.1:15432, user/database survey_tool,
+пароль из .env. Оно работает с локальным docker-compose.override.yml,
+публикующим 127.0.0.1:15432:5432; внутри Docker адрес БД — db:5432.
 
-X-Request-ID возвращается во всех ответах и совпадает с error.requestId
-и идентификатором журнала. Неизвестное поле, неверный тип тела и неверный
-JSON дают MALFORMED_JSON; нарушение ограничений DTO — VALIDATION_ERROR;
-отказ бизнес-правила — INVALID_INPUT. Дубликат теперь имеет код CONFLICT.
-При 500 полный текст и стек сохраняются в журнале, клиент получает общее сообщение.
+## Структура и воспроизводимость
 
-Запуск использует ту же базу ЛР 5–7 и порт 8080:
+cmd/app — точка входа; internal/controller — HTTP/DTO/ошибки/middleware;
+internal/service — бизнес-правила; internal/repository — SQL;
+internal/security — пароли/JWT; internal/database, config, domain — пул,
+конфигурация и модели. migrations содержит up/down, tests — все проверки,
+scripts — утилиты, docs — теорию и диаграммы.
 
-```cmd
-set "HTTP_PORT=8080"
-docker compose -p rsp-lab6-demo up --build -d --wait
-docker compose -p rsp-lab6-demo run --build --rm unit
-```
+Версии зависимостей закреплены в requirements.txt и requirements-dev.txt,
+образы Python, PostgreSQL и мигратора — digest. Обновляй их совместно с тестами.
+Это фиксирует зависимости и образы, но не гарантирует побайтово одинаковые
+сборки для разных платформ и времени сборки.
 
-Модульные и HTTP-тесты работают без запуска БД. Локальный вариант —
-`python -P tests/run_unit.py` после установки requirements-dev.txt.
-Для проверки 500 при отключённой БД вызывай GET /api/v1/users.
-Health сохраняет 503, как в ЛР 5. Журнал можно прочитать через
-`docker compose -p rsp-lab6-demo logs --tail 30 app`.
+Материалы: [теория ЛР 1–10](docs/ARCHITECTURE.md), [ЛР 7](docs/LAB7.md),
+[ЛР 8](docs/LAB8.md), [ЛР 9](docs/LAB9.md), [ЛР 10](docs/LAB10.md).
+Ранние инструкции описывают соответствующий этап; текущий запуск приведён здесь.
+Word-конспекты остаются локально в игнорируемой папке Документы.
 
-## Лабораторная работа №9
-
-JWT (HS256), Argon2id, роли user/admin и проверка владельца ресурсов.
-Инструкция запуска, матрица доступа и демонстрация: [LAB9.md](docs/LAB9.md).
-Теория и все 7 контрольных вопросов: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-В текущей ветке все методы пользователей и опросов требуют Bearer JWT.
-Начни с POST /api/v1/auth/register и POST /api/v1/auth/login, затем Authorize в Swagger.
-Для текущей схемы нужны миграции до версии 2 и JWT_SECRET/JWT_TTL в локальном .env.
-Прежняя база сохраняется в Compose-проекте rsp-lab6-demo.
+Ограничения учебного продукта: нет прохождения опросов через API, каталога
+опросов, refresh/revoke токенов, восстановления пароля, MFA, rate limiting,
+TLS-терминации, метрик и распределённой трассировки. Текущие проверки не заменяют
+аудит безопасности и нагрузочное тестирование.

@@ -49,7 +49,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=config.app_name,
     version=config.app_version,
-    description="ЛР 9. JWT-аутентификация, роли user/admin и доступ владельца к ресурсам.",
+    description="Survey Tool: JWT, роли, опросы, диагностика PostgreSQL и журналирование запросов (ЛР 10).",
     openapi_url="/openapi.json",
     docs_url="/docs",
     lifespan=lifespan,

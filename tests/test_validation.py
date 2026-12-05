@@ -131,7 +131,7 @@ def test_500_is_safe_and_correlated_with_full_log(client, caplog, failure):
     assert str(failure) not in response.text
     errors = [record for record in caplog.records if record.exc_info]
     assert any(record.requestId == body["requestId"] and record.exc_info[1] is failure for record in errors)
-    assert any(getattr(record, "requestId", None) == body["requestId"] and "status=500" in record.getMessage()
+    assert any(getattr(record, "requestId", None) == body["requestId"] and getattr(record, 'status', None) == 500
                for record in caplog.records)
 
 

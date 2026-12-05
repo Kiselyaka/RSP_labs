@@ -16,4 +16,5 @@ if __name__ == "__main__":
         str(root / "tests/test_http.py"),
         str(root / "tests/test_validation.py"),
         str(root / "tests/test_auth.py"),
+        str(root / "tests/test_observability.py"),
     ]))
